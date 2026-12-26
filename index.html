@@ -9,11 +9,13 @@
       content="Watch a Counter-Strike 1.6 demo in third person, in the browser. Embeddable on any site."
     />
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/src/page.css" />
+    <script type="module" crossorigin src="./app/index-B7oSlBIm.js"></script>
+    <link rel="stylesheet" crossorigin href="./app/index-CKvEJXM2.css">
   </head>
   <body>
     <!-- The widget mounts here and renders into its own shadow root. -->
     <div id="stage" hidden></div>
+    <div id="mobile-status" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.8);color:#fff;font:12px/1.4 system-ui;white-space:pre-wrap;display:none"></div>
 
     <div id="start">
       <div class="panel">
@@ -28,6 +30,7 @@
           <input id="file-input" type="file" accept=".dem" hidden />
         </label>
         <p class="hint">…or drop one anywhere on this page.</p>
+        <p id="status" class="hint" aria-live="polite"></p>
 
         <p id="bundled-row" class="hint" hidden>
           <button id="bundled-button" class="link-button" type="button">
@@ -46,6 +49,5 @@
       </div>
     </div>
 
-    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

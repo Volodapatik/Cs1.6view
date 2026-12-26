@@ -7,9 +7,10 @@
  */
 import { createCsViewer, type CsViewer, type DemoSource } from './embed/index.ts'
 
-const ASSET_BASE = '/assets'
+const params = new URLSearchParams(location.search)
+const ASSET_BASE = params.get('assets') || './assets'
 /** Dropped into `public/demos/` so the page can offer it with one click. */
-const BUNDLED_DEMO = '/demos/demo.dem'
+const BUNDLED_DEMO = params.get('demo') || './demos/demo.dem'
 
 const element = <T extends HTMLElement>(id: string): T => {
   const found = document.getElementById(id)
@@ -20,40 +21,81 @@ const element = <T extends HTMLElement>(id: string): T => {
 const stage = element('stage')
 const startScreen = element('start')
 const startError = element('start-error')
+const status = element('status')
 
 let viewer: CsViewer | null = null
 
+const mobileStatus = document.getElementById('mobile-status') as HTMLElement | null
+function showStatus(message: string, show = true): void {
+  status.textContent = message
+  status.hidden = !show
+  if (mobileStatus) {
+    mobileStatus.textContent = message
+    mobileStatus.style.display = show && message ? 'block' : 'none'
+  }
+}
+
+window.addEventListener('error', (event) => {
+  showError(`Error: ${event.message}`)
+})
+window.addEventListener('unhandledrejection', (event) => {
+  const reason = event.reason instanceof Error ? event.reason.message : String(event.reason)
+  showError(`Error: ${reason}`)
+})
+
+function showError(message: string): void {
+  startError.textContent = message
+  startError.hidden = false
+  startScreen.hidden = false
+  stage.hidden = true
+  showStatus(message, true)
+}
+
 async function open(source: DemoSource, label: string): Promise<void> {
   startError.hidden = true
-  startScreen.hidden = true
-  stage.hidden = false
+  startError.textContent = `Selected: ${label}. Loading...`
+  startError.hidden = false
+  showStatus('')
+  startScreen.hidden = false
+  stage.hidden = true
 
   if (!viewer) {
     viewer = createCsViewer(stage, { assets: ASSET_BASE })
     viewer.on('error', (error) => {
-      // Send the user back to the start screen with the reason, rather than
-      // leaving them on a widget that will never play anything.
-      startError.textContent = error.message
-      startError.hidden = false
-      startScreen.hidden = false
-      stage.hidden = true
+      showError(error.message)
     })
   }
 
   document.title = `${label} — CS Viewer`
-  await viewer.load(source)
+  try {
+    await viewer.load(source)
+    startError.hidden = true
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    showError(message)
+    throw error
+  }
 }
 
-element<HTMLInputElement>('file-input').addEventListener('change', (event) => {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (file) void open(file, file.name).catch(() => {})
+const fileInput = element<HTMLInputElement>('file-input')
+fileInput.addEventListener('change', (event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file) {
+    showStatus(`Selected: ${file.name} (${(file.size/1024/1024).toFixed(1)} MB). Starting...`)
+    void open(file, file.name).catch(() => {})
+    input.value = ''
+  }
 })
 
 document.addEventListener('dragover', (event) => event.preventDefault())
 document.addEventListener('drop', (event) => {
   event.preventDefault()
   const file = event.dataTransfer?.files?.[0]
-  if (file) void open(file, file.name).catch(() => {})
+  if (file) {
+    showStatus(`Selected: ${file.name}. Loading...`)
+    void open(file, file.name).catch(() => {})
+  }
 })
 
 // Offer the bundled demo if one was placed in public/demos/.

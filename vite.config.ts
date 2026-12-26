@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  base: './',
   server: {
     host: true,
     port: 5180,
@@ -10,7 +11,8 @@ export default defineConfig({
   publicDir: 'public',
   build: {
     target: 'es2022',
-    chunkSizeWarningLimit: 2048
+    chunkSizeWarningLimit: 2048,
+    assetsDir: 'app'
   },
   worker: {
     format: 'es'
