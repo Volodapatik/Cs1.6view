@@ -304,7 +304,8 @@ export class Viewer {
     this.running = true
     const loop = () => {
       if (!this.running) return
-      this.render(getTime())
+      const time = getTime()
+      if (!this.options.canvas.hidden) this.render(time)
       requestAnimationFrame(loop)
     }
     requestAnimationFrame(loop)

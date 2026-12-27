@@ -5,6 +5,7 @@ import type { WorkerResponse } from '../demo/worker.ts'
 import { Viewer } from '../render/viewer.ts'
 import { TEAM_COLORS } from '../render/players.ts'
 import type { CameraMode } from '../render/cameraRig.ts'
+import { RadarView } from '../render/radar.ts'
 import { WIDGET_CSS } from './styles.ts'
 
 export type DemoSource = string | ArrayBuffer | Uint8Array | Blob
@@ -39,6 +40,8 @@ export interface CsViewerOptions {
   nameTags?: boolean
   /** Handle keyboard shortcuts. Default `true` — turn off if the host page needs the keys. */
   keyboard?: boolean
+  /** Initial view: 2D radar or 3D. Default '2d'. */
+  view?: '2d' | '3d'
 }
 
 export interface ViewerPlayer {
@@ -79,7 +82,8 @@ const DEFAULTS = {
   controls: true,
   roster: true,
   nameTags: true,
-  keyboard: true
+  keyboard: true,
+  view: '2d' as const
 }
 
 /**
@@ -94,10 +98,12 @@ export class CsViewer {
   private readonly shadow: ShadowRoot
   private readonly options: Required<Omit<CsViewerOptions, 'demo' | 'follow'>> & CsViewerOptions
   private readonly viewer: Viewer
+  private readonly radar: RadarView
   private readonly listeners = new Map<string, Set<(payload: never) => void>>()
 
   private readonly ui: {
     canvas: HTMLCanvasElement
+    radarCanvas: HTMLCanvasElement
     loading: HTMLElement
     loadingBar: HTMLElement
     loadingStage: HTMLElement
@@ -109,6 +115,8 @@ export class CsViewer {
     roster: HTMLElement
     feedTitle: HTMLElement
     feed: HTMLElement
+    roundsTitle: HTMLElement
+    rounds: HTMLElement
     banner: HTMLElement
     controls: HTMLElement
     play: HTMLButtonElement
@@ -121,6 +129,8 @@ export class CsViewer {
     volume: HTMLInputElement
     mode: HTMLSelectElement
     follow: HTMLSelectElement
+    view2d: HTMLButtonElement
+    view3d: HTMLButtonElement
   }
 
   private replay: Replay | null = null
@@ -135,6 +145,7 @@ export class CsViewer {
   /** Volume to come back to when unmuting. */
   private mutedFrom = 0.7
   private resizeObserver: ResizeObserver | null = null
+  private viewMode: '2d' | '3d' = '2d'
 
   constructor(element: HTMLElement, options: CsViewerOptions = {}) {
     this.element = element
@@ -154,18 +165,25 @@ export class CsViewer {
       assetBaseUrl: this.options.assets,
       volume: this.options.volume
     })
+    this.radar = new RadarView()
+    // insert radar canvas before sidebar in DOM (canvas is first)
+    this.ui.canvas.parentNode?.insertBefore(this.radar.canvas, this.ui.canvas.nextSibling)
+    this.ui.radarCanvas = this.radar.canvas
+
     this.viewer.showNameTags = this.options.nameTags
     this.viewer.setMode(this.options.mode)
     // The viewer moves the camera off players who leave the world; keep the
     // dropdown, the roster and anything listening in step with it.
     this.viewer.onFollowChange = (slot) => {
       this.ui.follow.value = String(slot)
+      this.radar.setFollowSlot(slot)
       this.renderRoster()
       this.emit('followchange', slot)
     }
 
     this.bindInput()
     this.observeSize()
+    this.setView(this.options.view ?? '2d')
 
     if (options.demo !== undefined) {
       void this.load(options.demo).catch(() => {
@@ -199,13 +217,25 @@ export class CsViewer {
       sounds: parsed.sounds
     }
 
-    this.setProgress(0.75, `Loading ${this.replay.mapName}`)
-    await this.viewer.loadMap(this.replay.mapName)
+    this.setProgress(0.72, `Loading ${this.replay.mapName} overview`)
+    await this.radar.loadOverview(this.options.assets, this.replay.mapName)
+    this.radar.setReplay(this.replay)
+
+    this.setProgress(0.82, `Loading ${this.replay.mapName} 3D map`)
+    try {
+      await this.viewer.loadMap(this.replay.mapName)
+    } catch (err) {
+      // 3D is optional in 2D mode; keep going.
+      console.warn('3D map load failed:', err)
+      this.showStatusLikeError(err)
+    }
 
     this.setProgress(0.95, 'Preparing players')
     if (this.options.follow !== undefined) this.viewer.followSlot = this.options.follow
     this.viewer.setReplay(this.replay)
+    this.radar.setFollowSlot(this.viewer.followSlot)
     this.viewer.setBrightness(this.options.brightness)
+    if (this.viewer.followSlot !== null) this.radar.setFollowSlot(this.viewer.followSlot)
 
     this.ui.matchMap.textContent = `${this.replay.mapName} · ${this.replay.players.length} players`
     this.ui.matchServer.textContent = this.replay.hostName
@@ -221,8 +251,9 @@ export class CsViewer {
     this.syncTransport(true)
     this.viewer.start(() => this.tick())
 
+    this.handleResize()
     if (this.options.autoplay) this.play()
-    else this.pause()
+    else { this.pause(); this.radar.render(this.time) }
 
     const summary = this.summary()
     this.emit('ready', summary)
@@ -284,6 +315,7 @@ export class CsViewer {
 
   follow(slot: number): void {
     this.viewer.setFollow(slot)
+    this.radar.setFollowSlot(slot)
     this.ui.follow.value = String(slot)
     this.renderRoster()
     this.emit('followchange', slot)
@@ -399,7 +431,11 @@ export class CsViewer {
       this.syncTransport(false)
     }
 
-    this.stepFreeCamera(now)
+    if (this.viewMode === '2d') {
+      this.radar.render(this.time)
+    } else {
+      this.stepFreeCamera(now)
+    }
     return this.time
   }
 
@@ -428,8 +464,10 @@ export class CsViewer {
       this.lastSidebarSync = this.time
       this.renderRoster()
       this.renderFeed()
+      this.renderRounds()
       this.renderBanner()
     }
+    if (this.viewMode === '2d' && force) this.radar.render(this.time)
   }
 
   private renderRoster(): void {
@@ -473,22 +511,58 @@ export class CsViewer {
 
   private renderFeed(): void {
     if (!this.replay || !this.options.roster) return
-    const recent = this.replay.kills.filter((k) => k.time <= this.time && k.time > this.time - 12).slice(-6)
-    this.ui.feedTitle.hidden = recent.length === 0
+    // Show kills around current time (previous 20 + next 5) so list is useful.
+    const kills = this.replay.kills
+    let idx = kills.findIndex((k) => k.time > this.time)
+    if (idx === -1) idx = kills.length
+    const start = Math.max(0, idx - 20)
+    const end = Math.min(kills.length, idx + 5)
+    const windowKills = kills.slice(start, end)
+    this.ui.feedTitle.hidden = kills.length === 0
+    this.ui.feedTitle.textContent = `Kills (${kills.length})`
     this.ui.feed.replaceChildren()
-    for (const kill of recent) {
+    for (const kill of windowKills) {
       const row = el('div', 'kill-row')
+      row.title = 'Jump to this kill'
+      const kt = el('span', 'ktime')
+      kt.textContent = formatTime(kill.time)
       const attacker = el('span', 'who')
       attacker.textContent = kill.attacker
       const victim = el('span', 'who')
       victim.textContent = kill.victim
-      row.append(attacker, ` ${kill.weapon} → `, victim)
+      row.append(kt, attacker, ` ${kill.weapon} → `, victim)
       if (kill.headshot) {
         const hs = el('span', 'hs')
         hs.textContent = ' HS'
         row.append(hs)
       }
+      row.addEventListener('click', () => this.seek(Math.max(0, kill.time - 2)))
       this.ui.feed.append(row)
+    }
+  }
+
+  private renderRounds(): void {
+    if (!this.replay || !this.options.roster) return
+    const rounds = this.replay.rounds
+    this.ui.roundsTitle.hidden = rounds.length === 0
+    this.ui.roundsTitle.textContent = `Rounds (${rounds.length})`
+    // find current round
+    let current = -1
+    for (let i = 0; i < rounds.length; i++) if (rounds[i].time <= this.time) current = i
+    this.ui.rounds.replaceChildren()
+    // show a window around current round
+    const start = Math.max(0, current - 4)
+    const end = Math.min(rounds.length, Math.max(current + 6, 10))
+    for (let i = start; i < end; i++) {
+      const r = rounds[i]
+      const row = el('div', 'round-row' + (i === current ? ' active' : ''))
+      const t = el('span', 'rtime')
+      t.textContent = formatTime(r.time)
+      const label = el('span')
+      label.textContent = r.label
+      row.append(t, label)
+      row.addEventListener('click', () => this.seek(r.time))
+      this.ui.rounds.append(row)
     }
   }
 
@@ -534,8 +608,35 @@ export class CsViewer {
   }
 
   private observeSize(): void {
-    this.resizeObserver = new ResizeObserver(() => this.viewer.resize())
+    this.resizeObserver = new ResizeObserver(() => this.handleResize())
     this.resizeObserver.observe(this.element)
+  }
+
+  private handleResize(): void {
+    this.viewer.resize()
+    const rect = this.element.getBoundingClientRect()
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    this.radar.resize(rect.width, rect.height, dpr)
+    this.radar.render(this.time)
+  }
+
+  private showStatusLikeError(err: unknown): void {
+    // Non-fatal in 2D mode: show in console only.
+    void err
+  }
+
+  setView(mode: '2d' | '3d'): void {
+    this.viewMode = mode
+    const is2d = mode === '2d'
+    this.ui.radarCanvas.hidden = !is2d
+    this.ui.canvas.hidden = is2d
+    this.ui.view2d.classList.toggle('active', is2d)
+    this.ui.view3d.classList.toggle('active', !is2d)
+    // In 2D mode hide 3D-only controls clutter.
+    this.ui.mode.parentElement!.style.display = is2d ? 'none' : ''
+    this.ui.brightness.parentElement!.style.display = is2d ? 'none' : ''
+    if (is2d) this.radar.render(this.time)
+    else this.viewer.resize()
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
@@ -627,6 +728,8 @@ export class CsViewer {
     })
     this.ui.mode.addEventListener('change', () => this.setMode(this.ui.mode.value as CameraMode))
     this.ui.follow.addEventListener('change', () => this.follow(Number(this.ui.follow.value)))
+    this.ui.view2d.addEventListener('click', () => this.setView('2d'))
+    this.ui.view3d.addEventListener('click', () => this.setView('3d'))
 
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
@@ -634,6 +737,7 @@ export class CsViewer {
 
   private buildDom(): CsViewer['ui'] {
     const canvas = document.createElement('canvas')
+    canvas.className = 'scene-canvas'
 
     const loadingBar = el('div')
     const progress = el('div', 'progress')
@@ -659,13 +763,17 @@ export class CsViewer {
     matchMap.textContent = '—'
     const matchServer = el('div', 'match-server')
     const roster = el('div')
+    const roundsTitle = el('div', 'section-title')
+    roundsTitle.textContent = 'Rounds'
+    roundsTitle.hidden = true
+    const rounds = el('div')
     const feedTitle = el('div', 'section-title')
-    feedTitle.textContent = 'Recent kills'
+    feedTitle.textContent = 'Kills'
     feedTitle.hidden = true
     const feed = el('div')
     const sidebar = el('aside', 'sidebar')
     sidebar.hidden = true
-    sidebar.append(matchMap, matchServer, roster, feedTitle, feed)
+    sidebar.append(matchMap, matchServer, roster, roundsTitle, rounds, feedTitle, feed)
 
     const banner = el('div', 'banner')
     const hud = el('div', 'hud')
@@ -690,6 +798,16 @@ export class CsViewer {
       v === 'third-person' ? 'Third person' : v === 'eye' ? 'Player eyes' : 'Free camera'
     )
     const follow = document.createElement('select')
+
+    const view2d = el('button') as HTMLButtonElement
+    view2d.type = 'button'
+    view2d.textContent = '2D'
+    view2d.className = 'active'
+    const view3d = el('button') as HTMLButtonElement
+    view3d.type = 'button'
+    view3d.textContent = '3D'
+    const viewToggle = el('div', 'view-toggle')
+    viewToggle.append(view2d, view3d)
 
     // GoldSrc maps bake their own lighting, and night maps like de_inferno are
     // genuinely dark. The engine had a gamma slider; so does this.
@@ -724,16 +842,19 @@ export class CsViewer {
       volume,
       labelled('Speed', speed, true),
       labelled('Light', brightness, true),
-      labelled('View', mode, false),
+      labelled('Camera', mode, false),
+      labelled('View', viewToggle, false),
       labelled('Follow', follow, true)
     )
 
+    const radarCanvas = document.createElement('canvas') // placeholder, real one created by RadarView
     this.shadow.append(canvas, sidebar, hud, controls, loading, error)
 
     return {
-      canvas, loading, loadingBar, loadingStage, error, errorText,
-      sidebar, matchMap, matchServer, roster, feedTitle, feed, banner,
-      controls, play, time, duration, scrubber, speed, brightness, mute, volume, mode, follow
+      canvas, radarCanvas, loading, loadingBar, loadingStage, error, errorText,
+      sidebar, matchMap, matchServer, roster, feedTitle, feed, roundsTitle, rounds, banner,
+      controls, play, time, duration, scrubber, speed, brightness, mute, volume, mode, follow,
+      view2d, view3d
     }
   }
 }

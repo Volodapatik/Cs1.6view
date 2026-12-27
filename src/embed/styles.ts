@@ -40,6 +40,17 @@ canvas {
   touch-action: none;
 }
 
+.radar-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: #11161c;
+}
+
+.radar-canvas[hidden] { display: none !important; }
+
 [hidden] { display: none !important; }
 
 /* --- overlays --- */
@@ -84,7 +95,7 @@ canvas {
   position: absolute;
   top: 12px;
   right: 12px;
-  width: 232px;
+  width: 280px;
   max-height: calc(100% - 96px);
   padding: 12px;
   border: 1px solid var(--csv-border);
@@ -130,9 +141,20 @@ canvas {
 .roster-row .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .roster-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.kill-row { font-size: 12px; padding: 1px 0; color: var(--csv-muted); }
+.kill-row { font-size: 12px; padding: 3px 4px; color: var(--csv-muted); cursor: pointer; border-radius: 4px; }
+.kill-row:hover { background: rgba(255,255,255,0.06); }
 .kill-row .who { color: var(--csv-text); }
 .kill-row .hs { color: var(--csv-accent); }
+.kill-row .ktime { color: var(--csv-muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+
+.round-row { font-size: 12px; padding: 3px 4px; color: var(--csv-muted); cursor: pointer; border-radius: 4px; display:flex; gap:8px; }
+.round-row:hover { background: rgba(255,255,255,0.06); }
+.round-row.active { background: rgba(240,166,60,0.14); color: var(--csv-text); }
+.round-row .rtime { font-variant-numeric: tabular-nums; min-width: 38px; color: var(--csv-muted); }
+
+.view-toggle { display:flex; gap:4px; }
+.view-toggle button { padding:3px 8px; font-size:11px; border:1px solid var(--csv-border); border-radius:6px; background:rgba(255,255,255,0.05); color:var(--csv-text); cursor:pointer; }
+.view-toggle button.active { background: rgba(240,166,60,0.2); border-color: rgba(240,166,60,0.45); }
 
 /* --- hud --- */
 
@@ -207,15 +229,19 @@ canvas {
   accent-color: var(--csv-accent);
 }
 
-/* Narrow embeds drop the sidebar and the secondary controls rather than
-   letting the transport bar wrap into a wall of widgets. */
-@container (max-width: 720px) {
-  .sidebar { display: none; }
-  .control.optional { display: none; }
-}
-
+/* Narrow embeds: keep sidebar readable as a bottom sheet. */
 @media (max-width: 720px) {
-  .sidebar { display: none; }
+  .sidebar {
+    top: auto;
+    right: 8px;
+    left: 8px;
+    bottom: 74px;
+    width: auto;
+    max-height: 32vh;
+    padding: 10px;
+  }
   .control.optional { display: none; }
+  .controls { gap: 6px; padding: 8px; flex-wrap: wrap; }
+  .scrubber { min-width: 100px; flex-basis: 100%; order: 10; }
 }
 `
