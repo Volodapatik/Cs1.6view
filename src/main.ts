@@ -8,9 +8,9 @@
 import { createCsViewer, type CsViewer, type DemoSource } from './embed/index.ts'
 
 const params = new URLSearchParams(location.search)
-const ASSET_BASE = params.get('assets') || './assets'
+const ASSET_BASE = params.get('assets') || './public/assets'
 /** Dropped into `public/demos/` so the page can offer it with one click. */
-const BUNDLED_DEMO = params.get('demo') || './demos/demo.dem'
+const BUNDLED_DEMO = params.get('demo') || './public/demos/demo.dem'
 
 const element = <T extends HTMLElement>(id: string): T => {
   const found = document.getElementById(id)
