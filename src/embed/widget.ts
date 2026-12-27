@@ -736,8 +736,7 @@ export class CsViewer {
   }
 
   private buildDom(): CsViewer['ui'] {
-    const canvas = document.createElement('canvas')
-    canvas.className = 'scene-canvas'
+    const canvas = document.createElement('canvas'); canvas.hidden = true
 
     const loadingBar = el('div')
     const progress = el('div', 'progress')
@@ -841,9 +840,9 @@ export class CsViewer {
       mute,
       volume,
       labelled('Speed', speed, true),
-      labelled('Light', brightness, true),
-      labelled('Camera', mode, false),
-      labelled('View', viewToggle, false),
+      
+      
+      
       labelled('Follow', follow, true)
     )
 

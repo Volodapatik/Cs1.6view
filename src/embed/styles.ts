@@ -152,9 +152,7 @@ canvas {
 .round-row.active { background: rgba(240,166,60,0.14); color: var(--csv-text); }
 .round-row .rtime { font-variant-numeric: tabular-nums; min-width: 38px; color: var(--csv-muted); }
 
-.view-toggle { display:flex; gap:4px; }
-.view-toggle button { padding:3px 8px; font-size:11px; border:1px solid var(--csv-border); border-radius:6px; background:rgba(255,255,255,0.05); color:var(--csv-text); cursor:pointer; }
-.view-toggle button.active { background: rgba(240,166,60,0.2); border-color: rgba(240,166,60,0.45); }
+
 
 /* --- hud --- */
 

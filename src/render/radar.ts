@@ -137,7 +137,7 @@ export class RadarView {
       // We need quake coords. samplePlayer sets position as quakeToVector(x,y,z).
       // Easier to read from track directly. But we can inverse: threeToQuake.
       const qx = POSE.position.x
-      const qy = -POSE.position.z
+      const qy = POSE.position.z
       const [cx, cy] = this.worldToCanvas(qx, qy, meta, ox, oy, dw, dh)
       const team = teamAt(player, time)
       players.push({ player, pose: { ...POSE, position: POSE.position.clone() }, team, x: cx, y: cy })
