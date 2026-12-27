@@ -7,7 +7,7 @@
     "assets": "node scripts/extract-assets.mjs",
     "sample": "mkdir -p public/demos && curl -fL --progress-bar -o public/demos/demo.dem https://github.com/Elkhan-Isayev/cs-viewer/releases/download/v1.0.0/de_inferno-sample.dem",
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/postbuild.mjs",
     "preview": "vite preview",
     "check": "node --experimental-strip-types --no-warnings scripts/check-assets.mjs",
     "inspect": "node --experimental-strip-types --no-warnings scripts/parse-demo.mjs",

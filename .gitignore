@@ -13,3 +13,4 @@ preview.png
 # Large duplicate demo recordings
 public/assets/replays/
 *.dem
+!public/demos/demo.dem

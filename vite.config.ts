@@ -12,7 +12,10 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2048,
-    assetsDir: 'app'
+    assetsDir: 'app',
+    rollupOptions: {
+      input: 'src/index.html'
+    }
   },
   worker: {
     format: 'es'

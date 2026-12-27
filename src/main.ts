@@ -53,11 +53,10 @@ function showError(message: string): void {
 
 async function open(source: DemoSource, label: string): Promise<void> {
   startError.hidden = true
-  startError.textContent = `Selected: ${label}. Loading...`
-  startError.hidden = false
-  showStatus('')
-  startScreen.hidden = false
-  stage.hidden = true
+  startError.textContent = ''
+  showStatus(`Selected: ${label}. Loading...`, true)
+  startScreen.hidden = true
+  stage.hidden = false
 
   if (!viewer) {
     viewer = createCsViewer(stage, { assets: ASSET_BASE })
@@ -69,7 +68,7 @@ async function open(source: DemoSource, label: string): Promise<void> {
   document.title = `${label} — CS Viewer`
   try {
     await viewer.load(source)
-    startError.hidden = true
+    showStatus('', false)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     showError(message)

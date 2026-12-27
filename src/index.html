@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CS Viewer — third-person demo playback</title>
+    <meta
+      name="description"
+      content="Watch a Counter-Strike 1.6 demo in third person, in the browser. Embeddable on any site."
+    />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./page.css" />
+  </head>
+  <body>
+    <div id="stage" hidden></div>
+    <div id="mobile-status" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.8);color:#fff;font:12px/1.4 system-ui;white-space:pre-wrap;display:none"></div>
+
+    <div id="start">
+      <div class="panel">
+        <h1>CS&nbsp;Viewer</h1>
+        <p class="lead">
+          Watch a Counter-Strike 1.6 demo in third person — the real map, the real player
+          models, in your browser.
+        </p>
+
+        <label class="file-button">
+          Choose a <code>.dem</code> file
+          <input id="file-input" type="file" accept=".dem" hidden />
+        </label>
+        <p class="hint">…or drop one anywhere on this page.</p>
+        <p id="status" class="hint" aria-live="polite"></p>
+
+        <p id="bundled-row" class="hint" hidden>
+          <button id="bundled-button" class="link-button" type="button">
+            Play the bundled sample match
+          </button>
+        </p>
+
+        <p id="start-error" class="start-error" hidden></p>
+
+        <p class="footnote">
+          Embeddable on your own site —
+          <a href="https://github.com/Elkhan-Isayev/cs-viewer#embedding-it-on-your-own-site"
+            >see the docs</a
+          >.
+        </p>
+      </div>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
