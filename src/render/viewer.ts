@@ -100,7 +100,7 @@ export class Viewer {
     const response = await fetch(`${this.options.assetBaseUrl}/maps/${mapName}.bsp`)
     if (!response.ok) {
       throw new Error(
-        `Map "${mapName}" is not in public/assets/maps. Run: npm run assets -- --map ${mapName}`
+        `Map "${mapName}" is missing from the site assets — add ${mapName}.bsp to public/assets/maps and upload it.`
       )
     }
     const bytes = new Uint8Array(await response.arrayBuffer())

@@ -706,7 +706,7 @@ function readTempEntity(r: ByteReader): void {
     const effect = r.i8()
     r.skip(4 + 4) // text colour, effect colour
     r.skip(2 + 2 + 2) // fade in, fade out, hold
-    if (effect) r.skip(2) // effect time
+    if (effect === 2) r.skip(2) // effect time (effect 2 only, per HLSDK)
     r.str()
     return
   }
